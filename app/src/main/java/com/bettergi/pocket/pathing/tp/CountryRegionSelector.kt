@@ -22,6 +22,7 @@ internal object CountryRegionSelector {
         }
         onRecognized(result.regions.map { it.text })
         val target = normalize(country)
+        if (target.isEmpty()) return null
         // 高亮项旁边的铁砧图标可能被 OCR 合进同一行，保留完整地区名即可。
         val hit = result.regions.firstOrNull {
             val text = normalize(it.text)
@@ -31,7 +32,11 @@ internal object CountryRegionSelector {
                 val rest = text.replace(target, "")
                 rest.all { char -> char == '工' || char !in '\u3400'..'\u9fff' }
             }
-        } ?: return null
+        } ?: if (target == "稻妻") {
+            // #9 正常匹配优先，仅接受唯一的完整误读按钮。
+            result.regions.singleOrNull { normalize(it.text).trim('工') == "稻麦" }
+        } else null
+        hit ?: return null
         return x0 + hit.rect.centerX to hit.rect.centerY
     }
 

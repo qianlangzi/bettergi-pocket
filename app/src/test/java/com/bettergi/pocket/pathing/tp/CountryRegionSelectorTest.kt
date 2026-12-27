@@ -85,6 +85,25 @@ class CountryRegionSelectorTest {
         } finally { frame.release() }
     }
 
+    @Test
+    fun `Inazuma accepts only a unique full OCR alias after normal matches`() {
+        val frame = Mat(100, 200, CvType.CV_8UC1, Scalar(0.0))
+        try {
+            fun find(vararg rows: String) = CountryRegionSelector.find(frame, "稻妻", object : IOcrService {
+                override fun recognize(mat: Mat) = OcrResult(rows.mapIndexed { index, text ->
+                    OcrResultRegion(IntRect(10, 20 + index * 40, 40, 30), text, 1f)
+                })
+            })
+            assertEquals(142 to 35, find("稻麦"))
+            assertEquals(142 to 35, find("稻 麦 工"))
+            assertEquals(142 to 75, find("稻麦", "稻妻"))
+            assertNull(find("稻麦", "稻麦"))
+            for (row in listOf("稻", "麦", "稻米", "稻麦田", "游逸旅闻：稻麦", "稻麦稻麦")) {
+                assertNull(find(row))
+            }
+        } finally { frame.release() }
+    }
+
     companion object {
         @JvmStatic @BeforeClass
         fun setUp() = PathingTestData.ensureOpenCv()
