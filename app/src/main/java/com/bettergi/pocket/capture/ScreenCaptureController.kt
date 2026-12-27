@@ -115,7 +115,7 @@ class ScreenCaptureController(
      * 这两种情况都复用上一帧 RGBA，避免识别直接停掉。拷像素期间持锁，防止
      * [MediaProjection.Callback.onCapturedContentResize] 关掉仍在使用的 ImageReader。
      */
-    fun acquireLatestBgr(): CapturedBgrFrame? = synchronized(lock) {
+    fun acquireLatestBgr(freshOnly: Boolean = false): CapturedBgrFrame? = synchronized(lock) {
         val image = try {
             imageReader?.acquireLatestImage()
         } catch (_: Throwable) {
@@ -161,7 +161,7 @@ class ScreenCaptureController(
 
         val now = SystemClock.elapsedRealtime()
         maybeRecoverStalledReaderLocked(now)
-        if (!hasCachedFrame || now - lastFrameElapsedMs > CACHE_MAX_AGE_MS) {
+        if (freshOnly || !hasCachedFrame || now - lastFrameElapsedMs > CACHE_MAX_AGE_MS) {
             return null
         }
         return CapturedBgrFrame(

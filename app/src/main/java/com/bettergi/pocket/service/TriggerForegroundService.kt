@@ -16,6 +16,7 @@ import com.bettergi.pocket.MainActivity
 import com.bettergi.pocket.R
 import com.bettergi.pocket.capture.CapturePermissionActivity
 import com.bettergi.pocket.capture.ScreenCaptureController
+import com.bettergi.pocket.feature.autocook.CookController
 import com.bettergi.pocket.feature.autopick.AutoPickFeature
 import com.bettergi.pocket.feature.autoskip.AutoSkipFeature
 import com.bettergi.pocket.genshin.GenshinLaunchMonitor
@@ -49,6 +50,7 @@ class TriggerForegroundService : Service() {
     private lateinit var genshinLaunchMonitor: GenshinLaunchMonitor
     private lateinit var recognitionAssets: RecognitionAssets
     private var phoneHud: PhoneHud? = null
+    private lateinit var cook: CookController
     private lateinit var engine: TriggerEngine
     private lateinit var pathingController: PathingController
     private lateinit var pathingSettingsRepository: PathingSettingsRepository
@@ -115,6 +117,9 @@ class TriggerForegroundService : Service() {
             ),
             actionController = AccessibilityAutomationController(overlayController),
         )
+        cook = CookController(captureController, settingsRepository, overlayController)
+        overlayController.onCookStart = cook::start
+        overlayController.onCookStop = cook::stop
         if (BuildConfig.PATHING_ENABLED) initializePathing()
         settingsRepository.addListener(settingsListener)
         genshinLaunchMonitor.start()
@@ -247,6 +252,7 @@ class TriggerForegroundService : Service() {
                 }
                 if (resultData != null) {
                     startInForeground(sharing = true)
+                    cook.stop()
                     captureController.start(resultCode, resultData)
                     if (!enabled) {
                         // 调试入口可能绕过开关；开始捕获后补写开关，监听器此时只会启动引擎。
@@ -280,6 +286,7 @@ class TriggerForegroundService : Service() {
         if (shutDown) return
         shutDown = true
         InputAccessibilityService.cancelRecoverCheck()
+        cook.stop()
         genshinLaunchMonitor.stop()
         if (::pathingController.isInitialized) {
             pathingController.stop()
@@ -292,6 +299,7 @@ class TriggerForegroundService : Service() {
     }
 
     private fun stopScreenShare() {
+        cook.stop()
         requestingCapturePermission = false
         if (::pathingController.isInitialized) {
             pathingController.stop()

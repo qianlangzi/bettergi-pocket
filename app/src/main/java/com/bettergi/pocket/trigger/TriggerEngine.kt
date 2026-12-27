@@ -94,7 +94,7 @@ class TriggerEngine(
                         enabled.forEach { it.onTick(tick, settings, emitter) }
                     }
                 }
-                emitter.flushTo(actionController)
+                if (running && !TaskGate.exclusiveRunning) emitter.flushTo(actionController)
             } catch (e: Exception) {
                 Log.e(TAG, "recognize frame failed", e)
             }

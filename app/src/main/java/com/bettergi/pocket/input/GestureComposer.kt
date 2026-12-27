@@ -108,7 +108,10 @@ class GestureComposer internal constructor(
         emit()
     }
 
-    fun tap(x: Int, y: Int, durationMs: Long): Boolean = runSync {
+    fun tap(x: Int, y: Int, durationMs: Long, deadline: Long = Long.MAX_VALUE): Boolean = runSync {
+        // 限时点击不排到旧笔画后面，跨进程或主线程阻塞后不能补点。
+        if (deadline != Long.MAX_VALUE && (dispatching || fingers.isNotEmpty() ||
+                SystemClock.elapsedRealtime() >= deadline)) return@runSync false
         if (releasing || releaseFailed) return@runSync false
         if (x < 0 || y < 0) return@runSync false
         val duration = durationMs.coerceAtLeast(1L)

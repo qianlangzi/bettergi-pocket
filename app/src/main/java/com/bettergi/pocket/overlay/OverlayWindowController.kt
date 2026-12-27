@@ -126,6 +126,9 @@ class OverlayWindowController(
     private var rowLaunch: View? = null
     private var pathingRow: View? = null
     private var pathingStatus: TextView? = null
+    var onCookStart: ((Int) -> Boolean)? = null
+    var onCookStop: (() -> Unit)? = null
+    private var cooking = false
     var onPathingStart: (() -> Boolean)? = null
     var onPathingOpen: (() -> Unit)? = null
     var onPathingStop: (() -> Unit)? = null
@@ -234,7 +237,19 @@ class OverlayWindowController(
             if (Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
             if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        setupDragAndClick(bubbleView!!, lp) { setExpanded(true) }
+        setupDragAndClick(bubbleView!!, lp) {
+            if (cooking) onCookStop?.invoke()
+            setExpanded(true)
+        }
+        fun startCooking(rounds: Int) {
+            if (transforming || cooking || onCookStart?.invoke(rounds) != true) return
+            cooking = true
+            showCookRemaining(rounds)
+            log("烹饪已启动，最多 $rounds 次。请手动开火，点悬浮球取消")
+            setExpanded(false)
+        }
+        root.findViewById<View>(R.id.overlay_cook_once).setOnClickListener { startCooking(1) }
+        root.findViewById<View>(R.id.overlay_cook_three).setOnClickListener { startCooking(3) }
         setupDrag(root.findViewById(R.id.overlay_header), lp, snapOnRelease = false)
         root.findViewById<View>(R.id.overlay_collapse).setOnClickListener { setExpanded(false) }
         root.setOnTouchListener { _, event -> if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) { collapseOnOutsideTouch(); true } else false }
@@ -403,7 +418,35 @@ class OverlayWindowController(
         return left <= windowRight && right >= windowLeft && top <= windowBottom && bottom >= windowTop
     }
 
+    fun canTapCookButton(size: Pair<Int, Int>, x: Int, y: Int): Boolean =
+        cooking && !expanded && rootView?.isAttachedToWindow == true &&
+            screenSize() == size && !coversStroke(x, y, x, y)
+
+    fun cookMessage(message: String) {
+        log(message)
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    fun showCookRemaining(rounds: Int) {
+        mainHandler.post {
+            if (!cooking) return@post
+            bubbleView?.contentDescription = "烹饪剩余 $rounds 次，点按取消"
+            rootView?.findViewById<TextView>(R.id.overlay_cook_remaining)?.apply {
+                text = rounds.toString()
+                visibility = View.VISIBLE
+            }
+        }
+    }
+
+    fun finishCooking(message: String) {
+        cooking = false
+        bubbleView?.contentDescription = "更好的原神悬浮球"
+        rootView?.findViewById<View>(R.id.overlay_cook_remaining)?.visibility = View.GONE
+        if (rootView != null) cookMessage(message)
+    }
+
     fun hide() {
+        if (cooking) onCookStop?.invoke()
         BaiduAnalytics.pageEnd(BaiduAnalytics.PAGE_OVERLAY_PANEL)
         stopScreenWatch()
         unregisterA11yReceiver()

@@ -130,8 +130,12 @@ class PathingController(
             log("无法确认前台应用，跳过前台检查")
         }
         val runtime = PathingRuntime(frames)
+        if (!TaskGate.tryAcquire(runtime)) {
+            log("请先停止其他独占任务")
+            onStatus("其他任务执行中")
+            return
+        }
         this.runtime = runtime
-        TaskGate.exclusiveRunning = true
         job = Job.Readout
         onReadoutChanged(true)
         onStatus("正在加载地图…")
@@ -151,7 +155,7 @@ class PathingController(
                 log("定位中断：${e.message ?: e.javaClass.simpleName}")
                 onStatus("定位中断")
             } finally {
-                TaskGate.exclusiveRunning = false
+                TaskGate.release(runtime)
                 onReadoutChanged(false)
                 onStatus("已停止")
                 synchronized(lock) {
@@ -171,7 +175,7 @@ class PathingController(
         try {
             thread.start()
         } catch (e: Exception) {
-            TaskGate.exclusiveRunning = false
+            TaskGate.release(runtime)
             job = Job.None
             this.runtime = null
             worker = null
@@ -211,8 +215,12 @@ class PathingController(
         val size = prerequisites.size!!
         val layout = prerequisites.layout!!
         val runtime = PathingRuntime(frames, stopCheck = { routeStopReason() })
+        if (!TaskGate.tryAcquire(runtime)) {
+            log("请先停止其他独占任务")
+            onStatus("其他任务执行中")
+            return
+        }
         this.runtime = runtime
-        TaskGate.exclusiveRunning = true
         job = Job.Route
         onRouteChanged(true)
         onStatus("正在释放触点…")
@@ -304,7 +312,7 @@ class PathingController(
                     log(outcome ?: "触点释放未确认")
                 }
                 Navigation.release()
-                TaskGate.exclusiveRunning = false
+                TaskGate.release(runtime)
                 job = Job.None
                 synchronized(lock) {
                     if (this.runtime === runtime) this.runtime = null
@@ -318,7 +326,7 @@ class PathingController(
         try {
             thread.start()
         } catch (e: Exception) {
-            TaskGate.exclusiveRunning = false
+            TaskGate.release(runtime)
             job = Job.None
             this.runtime = null
             worker = null

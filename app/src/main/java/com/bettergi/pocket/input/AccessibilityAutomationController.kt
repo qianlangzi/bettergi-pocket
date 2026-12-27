@@ -3,6 +3,7 @@ package com.bettergi.pocket.input
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.bettergi.pocket.pathing.TaskGate
 import com.bettergi.pocket.overlay.OverlayWindowController
 
 class AccessibilityAutomationController(
@@ -23,6 +24,7 @@ class AccessibilityAutomationController(
             return
         }
         mainHandler.post {
+            if (TaskGate.exclusiveRunning) return@post
             val needPassthrough = overlayController.prepareClickPassthrough(action.x, action.y)
             val dispatched = InputAccessibilityService.click(action.x, action.y, action.durationMs)
             if (!dispatched) {

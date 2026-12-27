@@ -91,6 +91,7 @@ class InputAccessibilityService : AccessibilityService() {
         private const val KEY_Y2 = "y2"
         private const val KEY_ID = "id"
         private const val KEY_DURATION = "duration"
+        private const val KEY_DEADLINE = "deadline"
         private const val KEY_OK = "ok"
         private const val BIND_GRACE_MS = 2000L
         private const val BIND_POLL_MS = 250L
@@ -145,15 +146,19 @@ class InputAccessibilityService : AccessibilityService() {
             return null
         }
 
+        /** 烹饪不接受未知状态、模糊包名、旧缓存，也不忽略系统设置等临时前台。 */
+        fun confirmGameForeground(): Boolean = isConnected() &&
+            usageForegroundPackage(strict = true) in GenshinPackages.CANDIDATES
+
         /**
          * 通过 UsageStats 取最近一个回到前台的普通应用。无障碍事件对游戏常常不触发，
          * 悬浮窗/系统弹窗又会把 lastAppPackage 冲掉，这里作为主判据。
          * 游戏窗口常常没有可读取的无障碍节点，不能直接从活跃窗口可靠取包名。
          * 未授予“使用情况访问”时返回 null，不回退到可能已过期的无障碍事件。
          */
-        private fun usageForegroundPackage(): String? {
+        private fun usageForegroundPackage(strict: Boolean = false): String? {
             val now = SystemClock.elapsedRealtime()
-            if (now - usageCacheAt < USAGE_CACHE_MS) return usageCachePackage
+            if (!strict && now - usageCacheAt < USAGE_CACHE_MS) return usageCachePackage
             val context = instance ?: appContext ?: return null
             val manager = context.getSystemService(android.app.usage.UsageStatsManager::class.java)
                 ?: return null
@@ -163,11 +168,15 @@ class InputAccessibilityService : AccessibilityService() {
             var last: String? = null
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
-                if (event.eventType != android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND) continue
                 val pkg = event.packageName ?: continue
-                if (pkg == context.packageName || pkg in TRANSIENT_PACKAGES) continue
+                if (strict && pkg == last && event.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_BACKGROUND) {
+                    last = null
+                }
+                if (event.eventType != android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND) continue
+                if (!strict && (pkg == context.packageName || pkg in TRANSIENT_PACKAGES)) continue
                 last = pkg
             }
+            if (strict) return last
             usageCacheAt = now
             usageCachePackage = last
             return last
@@ -250,12 +259,13 @@ class InputAccessibilityService : AccessibilityService() {
             recoverCheck = null
         }
 
-        fun click(x: Int, y: Int, durationMs: Long = 50L): Boolean {
-            if (instance != null) return clickLocal(x, y, durationMs)
+        fun click(x: Int, y: Int, durationMs: Long = 50L, deadline: Long = Long.MAX_VALUE): Boolean {
+            if (instance != null) return clickLocal(x, y, durationMs, deadline)
             val extras = Bundle().apply {
                 putInt(KEY_X, x)
                 putInt(KEY_Y, y)
                 putLong(KEY_DURATION, durationMs)
+                putLong(KEY_DEADLINE, deadline)
             }
             return remoteCall(METHOD_CLICK, extras)?.getBoolean(KEY_OK, false) == true
         }
@@ -271,6 +281,7 @@ class InputAccessibilityService : AccessibilityService() {
                         extras.int(KEY_X),
                         extras.int(KEY_Y),
                         extras.long(KEY_DURATION, 50L),
+                        extras.long(KEY_DEADLINE, Long.MAX_VALUE),
                     ),
                 )
                 METHOD_PAD_HOLD -> okBundle(composer()?.padHold(extras.int(KEY_X), extras.int(KEY_Y)) == true)
@@ -365,8 +376,8 @@ class InputAccessibilityService : AccessibilityService() {
             METHOD_RELEASE_ALL_AND_WAIT, Bundle().apply { putLong(KEY_DURATION, timeoutMs) },
         ) { it.releaseAllAndWait(timeoutMs) }
 
-        private fun clickLocal(x: Int, y: Int, durationMs: Long): Boolean {
-            return composer()?.tap(x, y, durationMs) == true
+        private fun clickLocal(x: Int, y: Int, durationMs: Long, deadline: Long): Boolean {
+            return composer()?.tap(x, y, durationMs, deadline) == true
         }
 
         private fun composer(): GestureComposer? = instance?.composer

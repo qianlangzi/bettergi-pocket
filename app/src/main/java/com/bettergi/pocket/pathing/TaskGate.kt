@@ -1,11 +1,12 @@
 package com.bettergi.pocket.pathing
 
-/**
- * 地图追踪独占取帧时置位。实时任务的 tick 看到置位就跳过，不取图也不丢帧。
- *
- * 不改用户的实时任务开关。任务结束清掉标志后，实时任务按原开关继续。
- */
+import java.util.concurrent.atomic.AtomicReference
+
+/** 地图定位、路线和烹饪竞争同一个取帧与触控权限。只允许持有者释放。 */
 object TaskGate {
-    @Volatile
-    var exclusiveRunning: Boolean = false
+    private val owner = AtomicReference<Any?>()
+    val exclusiveRunning: Boolean get() = owner.get() != null
+
+    fun tryAcquire(token: Any): Boolean = owner.compareAndSet(null, token)
+    fun release(token: Any): Boolean = owner.compareAndSet(token, null)
 }

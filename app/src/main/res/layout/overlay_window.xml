@@ -5,6 +5,10 @@
         <ImageView android:id="@+id/overlay_bubble_icon" android:layout_width="49dp" android:layout_height="49dp" android:layout_gravity="center" android:importantForAccessibility="no" android:scaleType="fitCenter" android:src="@drawable/ic_overlay_bubble"/>
         <View android:id="@+id/overlay_status_dot" android:layout_width="9dp" android:layout_height="9dp" android:layout_gravity="end|bottom" android:layout_marginEnd="2dp" android:layout_marginBottom="2dp" android:background="@drawable/bg_overlay_status_dot"/>
         <ImageView android:id="@+id/overlay_chat_badge" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="end|top" android:layout_marginTop="1dp" android:layout_marginEnd="1dp" android:background="@drawable/bg_overlay_chat_badge" android:contentDescription="正在对话" android:padding="3dp" android:src="@drawable/ic_overlay_chat" android:visibility="gone"/>
+        <TextView android:id="@+id/overlay_cook_remaining" style="@style/Pocket.Text.Label"
+            android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="start|top"
+            android:gravity="center" android:textColor="@color/pocket_primary"
+            android:background="@drawable/bg_pocket_chip" android:visibility="gone"/>
     </FrameLayout>
     <LinearLayout android:id="@+id/overlay_panel" android:layout_width="256dp" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp" android:background="@drawable/bg_pocket_window" android:visibility="gone">
         <LinearLayout android:id="@+id/overlay_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp" android:orientation="horizontal" android:gravity="center_vertical">
@@ -41,6 +45,27 @@
                         <TextView style="@style/Pocket.Text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="自动拾取"/>
                         <androidx.appcompat.widget.SwitchCompat android:id="@+id/overlay_switch_auto_pick" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="切换功能" app:thumbTint="@color/overlay_switch_thumb" app:trackTint="@color/overlay_switch_track"/>
                     </LinearLayout>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" android:orientation="vertical"
+                    android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:background="@drawable/bg_pocket_group">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView style="@style/Pocket.Text" android:layout_width="0dp" android:layout_weight="1"
+                            android:layout_height="wrap_content" android:text="烹饪停火"/>
+                        <TextView android:id="@+id/overlay_cook_once" style="@style/Pocket.Text.Label"
+                            android:layout_width="wrap_content" android:layout_height="40dp" android:minWidth="52dp"
+                            android:gravity="center" android:text="单次" android:contentDescription="启动单次烹饪停火"
+                            android:background="@drawable/bg_pocket_chip" android:textColor="@color/pocket_primary"/>
+                        <TextView android:id="@+id/overlay_cook_three" style="@style/Pocket.Text.Label"
+                            android:layout_width="wrap_content" android:layout_height="40dp" android:minWidth="58dp"
+                            android:layout_marginStart="8dp" android:gravity="center" android:text="连续 3 次"
+                            android:contentDescription="启动连续三次烹饪停火"
+                            android:background="@drawable/bg_pocket_chip" android:textColor="@color/pocket_primary"/>
+                    </LinearLayout>
+                    <TextView style="@style/Pocket.Text.Caption" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                        android:text="选好菜和数量再启动，每锅手动开火。点悬浮球取消。"/>
                 </LinearLayout>
                 <LinearLayout android:id="@+id/overlay_group_pathing" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" android:background="@drawable/bg_pocket_group">
                     <LinearLayout android:id="@+id/overlay_row_pathing" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:paddingVertical="4dp">
