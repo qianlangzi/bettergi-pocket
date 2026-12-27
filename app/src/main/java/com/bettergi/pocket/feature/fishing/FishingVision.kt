@@ -10,8 +10,12 @@ import org.opencv.core.Scalar
 import org.opencv.imgproc.Imgproc
 import kotlin.math.abs
 
-internal enum class Mark(val label: String, val optional: Boolean = false) {
-    Anchor("退出钓鱼图标"), Cast("抛竿键"), Rod("等待时的收竿键"), Lift("咬钩时的提竿键（可选）", true)
+internal enum class Mark(val label: String, val optional: Boolean = false, val inMenu: Boolean = false) {
+    Anchor("退出钓鱼图标"), Cast("抛竿键"), Rod("等待时的收竿键"), Lift("咬钩时的提竿键（可选）", true),
+    Menu("换饵键"), Dialog("换饵面板标题", inMenu = true), Primary("首选鱼饵图标", inMenu = true),
+    Confirm("换饵确认键", inMenu = true), Backup("备选鱼饵图标（可选）", optional = true, inMenu = true);
+
+    fun required(loop: Boolean) = !optional && (loop || (!inMenu && this != Menu))
 }
 
 /** 样本由本机本次服务采集，仅在内存中存放小块灰度图，不能跨分辨率使用。 */
@@ -33,7 +37,7 @@ internal class FishingProfile(val size: Pair<Int, Int>) {
             "请点图标中心，避开屏幕边缘"
         }
         for ((other, sample) in samples) {
-            if (mark == other) continue
+            if (mark == other || mark.inMenu != other.inMenu) continue
             if (mark in rodMarks && other in rodMarks) {
                 require(!matches(other, mat)) { "与${other.label}图案相同，请在对应状态重标" }
             } else {
@@ -101,11 +105,16 @@ internal class FishingVision(private val profile: FishingProfile, private val oc
         if (phase == FishingSession.Phase.Hook || phase == FishingSession.Phase.Fight) {
             GaugeReader.read(mat)?.let { return ViewState.Fight(it) }
         }
+        if (phase == FishingSession.Phase.Choose || phase == FishingSession.Phase.Confirm) {
+            if (!profile.matches(Mark.Dialog, mat)) return ViewState.Unknown
+            return ViewState.Baits(matchPoint(Mark.Primary, mat), matchPoint(Mark.Backup, mat), matchPoint(Mark.Confirm, mat))
+        }
+        if (phase == FishingSession.Phase.Return && profile.matches(Mark.Dialog, mat)) return ViewState.Unknown
         if (!profile.matches(Mark.Anchor, mat)) return ViewState.Unknown
         val cast = profile.matches(Mark.Cast, mat)
         val waiting = profile.matches(Mark.Rod, mat)
         if (cast && waiting) return ViewState.Unknown
-        if (cast) return ViewState.Ready(profile.point(Mark.Cast))
+        if (cast) return ViewState.Ready(profile.point(Mark.Cast), matchPoint(Mark.Menu, mat))
         if (phase == FishingSession.Phase.Wait) {
             if (!waiting && profile.matches(Mark.Lift, mat)) return ViewState.Bite(profile.point(Mark.Lift))
             if (now >= nextOcr) {
@@ -115,6 +124,9 @@ internal class FishingVision(private val profile: FishingProfile, private val oc
         }
         return if (waiting) ViewState.Waiting(profile.point(Mark.Rod)) else ViewState.Unknown
     }
+
+    private fun matchPoint(mark: Mark, mat: Mat): Point? =
+        if (profile.matches(mark, mat)) profile.point(mark) else null
 
     private fun biteText(mat: Mat): Boolean {
         val roi = mat.submat(0, mat.rows() / 2, mat.cols() / 3, mat.cols() * 2 / 3)

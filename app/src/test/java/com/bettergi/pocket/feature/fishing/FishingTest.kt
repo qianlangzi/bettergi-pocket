@@ -30,7 +30,13 @@ class FishingTest {
     private fun image(name: String): Mat {
         val mat = Mat.zeros(720, 1280, CvType.CV_8UC3)
         if (name != "other") Imgproc.circle(mat, Pixel(120.0, 70.0), 12, white, 3)
+        if (name == "ready") Imgproc.circle(mat, Pixel(960.0, 600.0), 10, white, 4)
         when (name) {
+            "menu", "unknownMenu" -> {
+                if (name == "menu") Imgproc.circle(mat, Pixel(600.0, 120.0), 9, white, -1)
+                Imgproc.circle(mat, Pixel(300.0, 300.0), 10, white, 4)
+                Imgproc.circle(mat, Pixel(780.0, 525.0), 6, white, -1)
+            }
             "ready" -> Imgproc.line(mat, Pixel(1100.0, 590.0), Pixel(1120.0, 610.0), white, 6)
             "wait", "other" -> Imgproc.circle(mat, Pixel(1110.0, 600.0), 8, white, -1)
             "lift" -> Imgproc.line(mat, Pixel(1100.0, 610.0), Pixel(1120.0, 590.0), white, 6)
@@ -66,7 +72,7 @@ class FishingTest {
         }
     }
 
-    private fun replay(vararg scenes: String, cancelWhileHeld: Boolean = false): String {
+    private fun replay(vararg scenes: String, cancelWhileHeld: Boolean = false, loop: Boolean = false): String {
         var index = 0
         return FishingRunner(
             profile, ocr,
@@ -81,7 +87,37 @@ class FishingTest {
             clear = { clears++; true },
             status = {},
             pause = { elapsed += it },
-        ).run()
+        ).run(loop)
+    }
+
+    private fun markBaits() {
+        val menu = image("menu")
+        val ready = image("ready")
+        try {
+            profile.learn(Mark.Menu, Point(960, 600), ready)
+            profile.learn(Mark.Dialog, Point(600, 120), menu)
+            profile.learn(Mark.Primary, Point(300, 300), menu)
+            profile.learn(Mark.Confirm, Point(780, 525), menu)
+        } finally {
+            menu.release()
+            ready.release()
+        }
+    }
+
+    @Test fun loopChecksMenuChoosesBaitThenRecasts() {
+        markBaits()
+        val frames = listOf("ready", "ready") + List(18) { "menu" } + List(9) { "ready" } +
+            listOf("wait", "wait", "bite", "pull", "relax") + List(20) { "ready" }
+        replay(*frames.toTypedArray(), loop = true)
+        assertEquals(listOf(Action.Tap(Point(960, 600)), Action.Tap(Point(300, 300)), Action.Tap(Point(780, 525)),
+            Action.Tap(button), Action.Tap(button), Action.Hold(button), Action.Release, Action.Tap(button)), calls)
+        assertEquals(2, clears)
+    }
+
+    @Test fun unrelatedMenuDoesNotTriggerSelection() {
+        markBaits()
+        replay("ready", "ready", *Array(18) { "unknownMenu" }, loop = true)
+        assertEquals(listOf(Action.Tap(Point(960, 600))), calls)
     }
 
     @Test fun castBiteFightAndRelease() {

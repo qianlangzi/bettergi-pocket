@@ -9,6 +9,11 @@
         <TextView android:id="@+id/fishing_setup" style="@style/Pocket.Text"
             android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
             android:minHeight="40dp" android:gravity="center_vertical" android:text="@string/fishing_setup"/>
+        <TextView android:id="@+id/fishing_loop" style="@style/Pocket.Text.Label"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="36dp" android:gravity="center" android:paddingHorizontal="8dp"
+            android:layout_marginEnd="6dp" android:background="@drawable/bg_pocket_chip"
+            android:textColor="@color/pocket_primary" android:text="@string/fishing_loop"/>
         <TextView android:id="@+id/fishing_start" style="@style/Pocket.Text.Label"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:minHeight="36dp" android:gravity="center" android:paddingHorizontal="8dp"

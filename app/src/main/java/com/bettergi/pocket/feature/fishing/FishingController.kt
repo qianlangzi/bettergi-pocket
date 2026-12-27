@@ -34,7 +34,7 @@ internal class FishingController(
     private val settings: TriggerSettingsRepository,
     private val overlay: OverlayWindowController,
 ) {
-    private class Job(val profile: FishingProfile, view: View) {
+    private class Job(val profile: FishingProfile, view: View, val loop: Boolean) {
         val power = view.context.getSystemService(PowerManager::class.java)
         val lock = view.context.getSystemService(KeyguardManager::class.java)
         @Volatile var cancelled = false
@@ -75,6 +75,7 @@ internal class FishingController(
                 }
             })
         }
+        view.findViewById<View>(R.id.fishing_loop).setOnClickListener { begin(null, loop = true) }
         view.findViewById<View>(R.id.fishing_start).setOnClickListener {
             if (job == null) begin(null) else stop()
         }
@@ -105,6 +106,7 @@ internal class FishingController(
     private fun render() {
         val view = panel ?: return
         val running = job != null
+        view.findViewById<View>(R.id.fishing_loop).isVisible = !running
         val marks = view.findViewById<LinearLayout>(R.id.fishing_marks)
         if (running) marks.isVisible = false
         view.findViewById<TextView>(R.id.fishing_start).setText(if (running) R.string.fishing_stop else R.string.fishing_single)
@@ -123,7 +125,7 @@ internal class FishingController(
         panel?.let { Toast.makeText(it.context, text, Toast.LENGTH_SHORT).show() }
     }
 
-    private fun begin(mark: Mark?) {
+    private fun begin(mark: Mark?, loop: Boolean = false) {
         val view = panel ?: return
         if (job != null) return
         if (Build.VERSION.SDK_INT < 26) return notifyUser("钓鱼需要 Android 8.0 以上")
@@ -132,10 +134,10 @@ internal class FishingController(
         if (size.first <= size.second || overlay.screenSize() != size) return notifyUser("请横屏并共享整个屏幕")
         if (!Input.isConnected()) return notifyUser("请先开启无障碍")
         val config = profile?.takeIf { it.size == size } ?: FishingProfile(size).also { profile = it }
-        if (mark == null) Mark.entries.firstOrNull { !it.optional && !config.has(it) }?.let {
+        if (mark == null) Mark.entries.firstOrNull { it.required(loop) && !config.has(it) }?.let {
             return notifyUser("请先标记${it.label}")
         }
-        val active = Job(config, view)
+        val active = Job(config, view, loop)
         if (!active.interactive() || !runCatching { Input.confirmGameForeground() }.getOrDefault(false)) {
             return notifyUser("请开启使用情况访问，并回到原神")
         }
@@ -187,7 +189,7 @@ internal class FishingController(
             setTextColor(Color.WHITE)
             setPadding(32, 24, 32, 24)
             setOnClickListener { stop() }
-        }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        }, FrameLayout.LayoutParams(-2, -2, (if (mark == Mark.Dialog) Gravity.BOTTOM else Gravity.TOP) or Gravity.CENTER_HORIZONTAL))
         context.getSystemService(WindowManager::class.java).addView(layer, WindowManager.LayoutParams(
             -1, -1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -274,7 +276,7 @@ internal class FishingController(
                     render()
                 }
             } },
-        ).run()
+        ).run(active.loop)
     }
 
     private fun dispatch(active: Job, action: Action, deadline: Long): Boolean {

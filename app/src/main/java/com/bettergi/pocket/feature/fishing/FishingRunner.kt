@@ -17,14 +17,14 @@ internal class FishingRunner(
 ) {
     private val vision = FishingVision(profile, ocr)
 
-    fun run(): String {
+    fun run(loop: Boolean = false): String {
         try {
             checkReady()
             check(clear()) { "初始触点释放未确认" }
-            val session = FishingSession(now())
+            val session = FishingSession(now(), loop, profile.has(Mark.Backup))
             var sequence = -1L
             var last = now()
-            status(session.phase.title)
+            status(session.title)
             while (true) {
                 checkReady()
                 val start = now()
@@ -49,7 +49,7 @@ internal class FishingRunner(
                     val deadline = start + if (action is Action.Hold) 200 else 500
                     check(now() < deadline && send(action, deadline)) { "动作超时、落点被遮挡或触控未成功" }
                 }
-                if (session.phase != before) status(session.phase.title)
+                if (session.phase != before) status(session.title)
                 pause(if (session.phase == FishingSession.Phase.Fight) 32 else 80)
             }
         } finally {
