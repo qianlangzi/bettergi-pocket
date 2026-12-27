@@ -33,7 +33,8 @@ enum class CandidateSlot(val title: String, val element: String? = null) {
 /** 执行和角色各自滚动；所有设置沿用原有存储键，即改即存。 */
 class SettingsPage(c: Context, wide: Boolean, private val repo: PathingSettingsRepository,
                    private val pick: (CandidateSlot) -> Unit,
-                   private val editNumber: (String, String, (String) -> String?) -> Unit) : LinearLayout(c) {
+                   private val editNumber: (String, String, (String) -> String?) -> Unit,
+                   markPickup: (() -> Unit)? = null) : LinearLayout(c) {
     private val candidateRows = LinkedHashMap<CandidateSlot, OverlayRow>()
     init {
         orientation = if (wide) HORIZONTAL else VERTICAL
@@ -75,6 +76,11 @@ class SettingsPage(c: Context, wide: Boolean, private val repo: PathingSettingsR
             }
         }))
         execution.addView(OverlayUi.group(c, matching, gadget, guardian))
+        if (markPickup != null) {
+            val pickup = OverlayRow(c, "拾取位置", subtitle = "按当前横屏分辨率保存")
+            pickup.trailing.addView(OverlayUi.button(c, "标定", click = markPickup))
+            execution.addView(OverlayUi.group(c, pickup))
+        }
         team.addView(section("队伍角色 · 需单人四人队伍，执行中不要手动切人",
             "按已选顺序匹配当前队伍，不在队伍里的候选跳过；生存位先匹配短E组，再匹配长E组。"))
         team.addView(OverlayUi.group(c,

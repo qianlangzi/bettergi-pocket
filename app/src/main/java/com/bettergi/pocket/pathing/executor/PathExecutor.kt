@@ -139,8 +139,9 @@ class PathExecutor(
                     }
                     if (segment.last().kind != WaypointKind.Teleport) {
                         input.releaseAll()
-                        log("路径段结束，停留拾取")
-                        EndpointPickup.collect(runtime::delay, ::pickup)
+                        var dispatched = 0
+                        EndpointPickup.collect(runtime::delay) { if (pickup().succeeded) dispatched++ }
+                        log("路径段结束，已提交 $dispatched 次拾取点按，未确认物品入包")
                     }
                     completed = true
                     break
@@ -648,13 +649,15 @@ class PathExecutor(
         }
     }
 
-    private fun pickup() {
+    private fun pickup(): InputResult {
+        runtime.delay(0)
         val result = input.tapPickup()
         if (result is InputResult.NotCalibrated && !pickupWarned) {
             pickupWarned = true
             log("拾取位置未标定，走路时不会自动拾取")
         }
         if (result is InputResult.Ok) lastPickupAtMs = nowMs()
+        return result
     }
 
     private fun closeSkipIfResumed(segment: Int, point: Int) {

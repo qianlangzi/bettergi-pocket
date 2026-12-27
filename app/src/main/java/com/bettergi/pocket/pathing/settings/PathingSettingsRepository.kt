@@ -1,6 +1,7 @@
 package com.bettergi.pocket.pathing.settings
 
 import android.content.Context
+import com.bettergi.pocket.pathing.ControlPoint
 import com.bettergi.pocket.pathing.party.AvatarCatalog
 import org.json.JSONArray
 import com.bettergi.pocket.pathing.map.MapMatchingMethod
@@ -13,6 +14,19 @@ class PathingSettingsRepository(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val catalog by lazy { AvatarCatalog.load(context.applicationContext.assets) }
+
+    // 原生触点只对同一横屏分辨率有效。
+    fun pickupAt(width: Int, height: Int): ControlPoint? {
+        val key = "pickup_${width}x$height"
+        val x = prefs.getInt("${key}_x", -1)
+        val y = prefs.getInt("${key}_y", -1)
+        return if (width > height && x in 0 until width && y in 0 until height) ControlPoint(x, y) else null
+    }
+
+    fun setPickup(width: Int, height: Int, point: ControlPoint?) {
+        val key = "pickup_${width}x$height"
+        prefs.edit().putInt("${key}_x", point?.x ?: -1).putInt("${key}_y", point?.y ?: -1).apply()
+    }
 
     fun get(): PathingSettings = PathingSettings(
         useGadgetIntervalMs = prefs.getInt(KEY_GADGET, 0).takeIf { it > 0 } ?: 1000,

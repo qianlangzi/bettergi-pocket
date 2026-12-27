@@ -147,6 +147,7 @@ class TriggerForegroundService : Service() {
                 if (!running) debugRecoveryRequested.set(false)
             },
             captureSize = { captureController.capturedSize() },
+            pickupAt = pathingSettingsRepository::pickupAt,
             pathingSettings = { pathingSettingsRepository.get() },
             loadRoutes = { pathingRouteStore.readRoutes() },
             vision = phoneHud ?: UnavailablePathingVision,
@@ -171,6 +172,7 @@ class TriggerForegroundService : Service() {
             } },
             isRouteRunning = { pathingController.isRouteRunning() },
             onSelectionChanged = { refreshPathingPanel() },
+            captureSize = { captureController.capturedSize() },
             onShowRunning = { overlayController.expandStatusBar() },
         )
         overlayController.onPathingStart = {

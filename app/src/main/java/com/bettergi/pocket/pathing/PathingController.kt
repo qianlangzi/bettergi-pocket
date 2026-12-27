@@ -44,6 +44,7 @@ class PathingController(
     private val bigMap: BigMapUi = UnavailableBigMapUi,
     private val partyAssets: android.content.res.AssetManager? = null,
     private val onProgress: (PathingProgress) -> Unit = {},
+    private val pickupAt: (Int, Int) -> ControlPoint? = { _, _ -> null },
     private val requestRecovery: () -> Boolean = { false },
 ) {
     private val lock = Any()
@@ -214,7 +215,7 @@ class PathingController(
         if (!check.ready) { log(check.reason!!); onStatus(check.reason); return }
         val size = prerequisites.size!!
         val layout = prerequisites.layout!!
-        val runtime = PathingRuntime(frames, stopCheck = { routeStopReason() })
+        val runtime = PathingRuntime(frames, stopCheck = { routeStopReason(size) })
         if (!TaskGate.tryAcquire(runtime)) {
             log("请先停止其他独占任务")
             onStatus("其他任务执行中")
@@ -238,7 +239,9 @@ class PathingController(
                     log(outcome)
                     return@Thread
                 }
-                val input = GameInput(layout, size.first, size.second, touch)
+                val pickup = pickupAt(size.first, size.second)
+                log("拾取位置 ${size.first}×${size.second}：" + (pickup?.let { "手动 (${it.x}, ${it.y})" } ?: "默认 HUD 映射"))
+                val input = GameInput(layout, size.first, size.second, touch, pickup)
                 val locator = MiniMapLocator(layout.miniMap!!)
                 val points = try {
                     TpCatalog.load(com.bettergi.pocket.pathing.map.MapManager.assets!!)
@@ -336,8 +339,9 @@ class PathingController(
     }
 
     /** 设计第 6 节的停止来源：屏幕共享停止、无障碍断开、原神离开前台。 */
-    private fun routeStopReason(): String? = when {
+    private fun routeStopReason(size: Pair<Int, Int>): String? = when {
         !frames.isCapturing() -> "屏幕共享已停止"
+        captureSize() != size -> "共享尺寸已变化，请重新启动路线"
         !InputAccessibilityService.isConnected() -> "无障碍已断开"
         genshinInForeground() == false -> LocationReadoutChecks.GENSHIN_BACKGROUND
         else -> null

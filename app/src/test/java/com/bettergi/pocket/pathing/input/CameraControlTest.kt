@@ -1,5 +1,6 @@
 package com.bettergi.pocket.pathing.input
 
+import com.bettergi.pocket.pathing.ControlPoint
 import com.bettergi.pocket.pathing.GameButton
 import com.bettergi.pocket.pathing.JoystickLayout
 import com.bettergi.pocket.pathing.PathingLayout
@@ -14,6 +15,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CameraControlTest {
+    @Test
+    fun `native pickup bypasses HUD scaling while defaults keep bottom right anchor`() {
+        val layout = PathingLayout(IntSize(3040, 1904), null, pickup = ControlPoint(2083, 1302))
+        val taps = mutableListOf<Pair<Int, Int>>()
+        val client = object : TouchClient by idleClient() {
+            override fun tap(x: Int, y: Int, durationMs: Long): Boolean {
+                taps += x to y
+                return false
+            }
+        }
+        for ((w, h) in listOf(2362 to 1080, 3104 to 1440, 3040 to 1904)) {
+            val mark = ControlPoint(w * 2 / 3, h * 2 / 3)
+            val input = GameInput(layout, w, h, client, mark)
+            assertEquals(InputResult.Failed, input.tapPickup())
+            assertEquals(mark.x to mark.y, taps.single())
+            taps.clear()
+            assertTrue(GameInput(layout, w, h, client, ControlPoint(w, h)).tapPickup() is InputResult.NotCalibrated)
+            assertTrue(taps.isEmpty())
+            GameInput(layout, w, h, client).tapPickup()
+            val scale = h / 1904.0
+            assertEquals(w - 957 * scale, taps.single().first.toDouble(), 1.0)
+            assertEquals(h - 602 * scale, taps.single().second.toDouble(), 1.0)
+            taps.clear()
+        }
+    }
+
     @Test
     fun `task cleanup runs before action and after cancellation`() {
         val events = mutableListOf<String>()

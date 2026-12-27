@@ -14,6 +14,7 @@ import android.view.WindowManager
 import android.widget.*
 import com.bettergi.pocket.R
 import com.bettergi.pocket.pathing.PathingPreflight
+import com.bettergi.pocket.pathing.TaskGate
 import com.bettergi.pocket.pathing.party.AvatarCatalog
 import com.bettergi.pocket.pathing.settings.*
 import com.bettergi.pocket.ui.*
@@ -26,6 +27,7 @@ class PathingWindow(private val base: Context, private val store: PathingRouteSt
                     private val onToggleReadout: () -> Unit, private val isReadoutRunning: () -> Boolean,
                     private val log: (String) -> Unit, private val preflight: () -> PathingPreflight = { PathingPreflight() },
                     private val fix: (PathingPreflight) -> Unit = {}, private val isRouteRunning: () -> Boolean = { false },
+                    private val captureSize: () -> Pair<Int, Int>? = { null },
                     private val onSelectionChanged: () -> Unit = {}, private val onShowRunning: () -> Unit = {}) {
     private val windows = base.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val main = Handler(Looper.getMainLooper())
@@ -77,7 +79,7 @@ class PathingWindow(private val base: Context, private val store: PathingRouteSt
             val check = preflight()
             if (check.ready) { dismiss(); onExecute() } else routes?.refreshPreflight()
         }, { selectTab(1) }, onSelectionChanged, ::settingsSummary)
-        settingsPage = SettingsPage(context, wide, settings, ::openPicker, ::editNumber)
+        settingsPage = SettingsPage(context, wide, settings, ::openPicker, ::editNumber, ::markPickup)
         content!!.addView(routes, FrameLayout.LayoutParams(-1, -1)); content!!.addView(settingsPage, FrameLayout.LayoutParams(-1, -1))
         selectTab(tab)
         windows.addView(view, params)
@@ -100,7 +102,49 @@ class PathingWindow(private val base: Context, private val store: PathingRouteSt
         cutout)
     }
 
+    private var marker: PickupMarker? = null
+
+    private fun markPickup() {
+        val panel = root ?: return
+        val size = captureSize()
+        if (size == null || size.first <= size.second) {
+            Toast.makeText(context, "请先全屏横屏共享游戏", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val view = PickupMarker(context, size, settings, captureSize, ::closeMarker)
+        if (!TaskGate.tryAcquire(view)) {
+            Toast.makeText(context, "请先停止其他任务或坐标显示", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val full = windowParams().apply {
+                width = -1
+                height = -1
+                x = 0
+                y = 0
+            }
+            windows.addView(view, full)
+            marker = view
+            panel.visibility = View.INVISIBLE
+        } catch (e: RuntimeException) {
+            TaskGate.release(view)
+            log("无法打开拾取标定：${e.message}")
+        }
+    }
+
+    private fun closeMarker() {
+        val view = marker ?: return
+        marker = null
+        try {
+            windows.removeViewImmediate(view)
+        } finally {
+            root?.visibility = View.VISIBLE
+            TaskGate.release(view)
+        }
+    }
+
     fun dismiss() {
+        closeMarker()
         val view = root ?: return
         routes?.saveScroll(); input?.finish(); main.removeCallbacks(checkConditions)
         prefs.edit().putInt("tab", tab).putString("directory", state.directory).apply()

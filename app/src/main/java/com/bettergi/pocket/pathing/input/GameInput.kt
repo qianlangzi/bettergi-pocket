@@ -1,5 +1,6 @@
 package com.bettergi.pocket.pathing.input
 
+import com.bettergi.pocket.pathing.ControlPoint
 import com.bettergi.pocket.pathing.GameButton
 import com.bettergi.pocket.pathing.PathingLayout
 import com.bettergi.pocket.recognition.IntRect
@@ -26,6 +27,7 @@ class GameInput(
     private val screenWidth: Int,
     private val screenHeight: Int,
     private val client: TouchClient,
+    private val nativePickup: ControlPoint? = null,
 ) {
     /** 转向期间保持同一视角触点，微调不必反复跨过游戏的拖动起步阈值。 */
     private var viewTouch: Pair<Int, Int>? = null
@@ -79,6 +81,10 @@ class GameInput(
     }
 
     fun tapPickup(durationMs: Long = TAP_MS): InputResult {
+        nativePickup?.let {
+            if (it.x !in 0 until screenWidth || it.y !in 0 until screenHeight) return InputResult.NotCalibrated("拾取")
+            return tapNative(it.x, it.y, durationMs)
+        }
         val point = layout.pickup ?: return InputResult.NotCalibrated("拾取")
         val mapped = mapPoint(point.x, point.y) ?: return InputResult.NotCalibrated("拾取")
         return if (client.tap(mapped.first, mapped.second, durationMs)) InputResult.Ok else InputResult.Failed
