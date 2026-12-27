@@ -17,6 +17,7 @@ import com.bettergi.pocket.R
 import com.bettergi.pocket.capture.CapturePermissionActivity
 import com.bettergi.pocket.capture.ScreenCaptureController
 import com.bettergi.pocket.feature.autocook.CookController
+import com.bettergi.pocket.feature.fishing.FishingController
 import com.bettergi.pocket.feature.autopick.AutoPickFeature
 import com.bettergi.pocket.feature.autoskip.AutoSkipFeature
 import com.bettergi.pocket.genshin.GenshinLaunchMonitor
@@ -117,6 +118,7 @@ class TriggerForegroundService : Service() {
             ),
             actionController = AccessibilityAutomationController(overlayController),
         )
+        overlayController.fishing = FishingController(captureController, settingsRepository, overlayController)
         cook = CookController(captureController, settingsRepository, overlayController)
         overlayController.onCookStart = cook::start
         overlayController.onCookStop = cook::stop
@@ -253,6 +255,7 @@ class TriggerForegroundService : Service() {
                 if (resultData != null) {
                     startInForeground(sharing = true)
                     cook.stop()
+                    overlayController.fishing?.stop()
                     captureController.start(resultCode, resultData)
                     if (!enabled) {
                         // 调试入口可能绕过开关；开始捕获后补写开关，监听器此时只会启动引擎。
@@ -287,6 +290,7 @@ class TriggerForegroundService : Service() {
         shutDown = true
         InputAccessibilityService.cancelRecoverCheck()
         cook.stop()
+        overlayController.fishing?.stop()
         genshinLaunchMonitor.stop()
         if (::pathingController.isInitialized) {
             pathingController.stop()
@@ -300,6 +304,7 @@ class TriggerForegroundService : Service() {
 
     private fun stopScreenShare() {
         cook.stop()
+        overlayController.fishing?.stop()
         requestingCapturePermission = false
         if (::pathingController.isInitialized) {
             pathingController.stop()

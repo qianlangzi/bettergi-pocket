@@ -1,0 +1,9 @@
+<resources>
+    <string name="fishing_setup">钓鱼 · 标记</string>
+    <string name="fishing_single">半自动</string>
+    <string name="fishing_guide">在钓鱼界面标记退出和抛竿图标，手动抛一次后标记收竿键。长按清除单项。标记仅本次服务有效，点悬浮球停止。</string>
+    <string name="fishing_stop">停止钓鱼</string>
+    <string name="fishing_learn">标记 %1$s</string>
+    <string name="fishing_relearn">✓ 重标 %1$s</string>
+    <string name="fishing_tip">点%1$s中心 · 点此取消（%2$d 秒）</string>
+</resources>

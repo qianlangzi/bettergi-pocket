@@ -34,6 +34,7 @@ import android.widget.ProgressBar
 import androidx.appcompat.widget.TooltipCompat
 import com.bettergi.pocket.ui.OverlayUi
 import com.bettergi.pocket.ui.OverlayGeometry
+import com.bettergi.pocket.feature.fishing.FishingController
 import com.bettergi.pocket.pathing.PathingProgress
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -126,6 +127,24 @@ class OverlayWindowController(
     private var rowLaunch: View? = null
     private var pathingRow: View? = null
     private var pathingStatus: TextView? = null
+    internal var fishing: FishingController? = null
+    private var fishingRunning = false
+    private var fishingStatus = ""
+
+    internal fun showFishing(running: Boolean, text: String) {
+        fishingRunning = running
+        fishingStatus = text
+        bubbleView?.contentDescription = if (running) "钓鱼中，点按停止" else "更好的原神悬浮球"
+        refreshPathingAction()
+        refreshStatus()
+    }
+
+    internal fun canTapFishing(size: Pair<Int, Int>, x: Int, y: Int): Boolean =
+        fishingRunning && !expanded && rootView?.isAttachedToWindow == true &&
+            screenSize() == size && !coversStroke(x, y, x, y)
+
+    internal fun collapseForFishing() = setExpanded(false)
+
     var onCookStart: ((Int) -> Boolean)? = null
     var onCookStop: (() -> Unit)? = null
     private var cooking = false
@@ -239,6 +258,7 @@ class OverlayWindowController(
         }
         setupDragAndClick(bubbleView!!, lp) {
             if (cooking) onCookStop?.invoke()
+            if (fishingRunning) fishing?.stop()
             setExpanded(true)
         }
         fun startCooking(rounds: Int) {
@@ -306,6 +326,7 @@ class OverlayWindowController(
             if (expanded && (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)) clampToScreen(lp)
         }
         windowManager.addView(root, lp)
+        fishing?.bind(root.findViewById(R.id.fishing_group))
         val mode = prefs.getInt(KEY_STATUS_MODE, if (prefs.getBoolean(KEY_LOG_VISIBLE, false)) 2 else 0)
         logExpanded = mode == 2; setLogWindowVisible(mode != 0, persist = false)
         settingsRepository.addListener(settingsListener); startScreenWatch(); a11yWarningReady = false; registerA11yReceiver()
@@ -322,7 +343,7 @@ class OverlayWindowController(
         resizePanel()
     }
 
-    private fun resizePanel() {
+    internal fun resizePanel() {
         val root = rootView ?: return
         val safe = OverlayGeometry.safeBounds(windowManager, context.resources.displayMetrics.density,
             OverlayGeometry.cutoutInsets(root))
@@ -446,6 +467,7 @@ class OverlayWindowController(
     }
 
     fun hide() {
+        fishing?.unbind()
         if (cooking) onCookStop?.invoke()
         BaiduAnalytics.pageEnd(BaiduAnalytics.PAGE_OVERLAY_PANEL)
         stopScreenWatch()
@@ -718,7 +740,7 @@ class OverlayWindowController(
             TooltipCompat.setTooltipText(this, contentDescription)
         }
         rootView?.findViewById<View>(R.id.overlay_pathing_progress)?.visibility = if (routeRunning) View.VISIBLE else View.GONE
-        logHandleView?.findViewById<View>(R.id.overlay_log_stop)?.visibility = if (running) View.VISIBLE else View.GONE
+        logHandleView?.findViewById<View>(R.id.overlay_log_stop)?.visibility = if (running || fishingRunning) View.VISIBLE else View.GONE
         logHandleView?.findViewById<ImageView>(R.id.overlay_log_icon)?.apply {
             if (running) {
                 setImageDrawable(null)
@@ -802,6 +824,7 @@ class OverlayWindowController(
             }
         }
         logTitle?.text = when {
+            fishingRunning -> fishingStatus
             routeRunning && p != null -> "${p.index}/${p.total} · ${p.name}"
             routeRunning -> latestPathingStatus.ifEmpty { "正在读取路线…" }
             readoutRunning -> latestPathingStatus
@@ -862,6 +885,7 @@ class OverlayWindowController(
             }
         statusText?.text = when {
             a11yUnavailable -> "无障碍异常"
+            fishingRunning -> "钓鱼中"
             routeRunning -> progress?.let { "路线 ${it.index}/${it.total}" } ?: "路线执行中"
             readoutRunning -> "坐标显示中"
             talking -> "对话中"
@@ -929,7 +953,9 @@ class OverlayWindowController(
         logHandleParams = handleParams
         logBodyParams = bodyParams
         setupLogDrag(handle.findViewById(R.id.overlay_log_drag), handleParams)
-        handle.findViewById<View>(R.id.overlay_log_stop).setOnClickListener { onPathingStop?.invoke() }
+        handle.findViewById<View>(R.id.overlay_log_stop).setOnClickListener {
+            if (fishingRunning) fishing?.stop() else onPathingStop?.invoke()
+        }
         handle.findViewById<View>(R.id.overlay_log_expand).setOnClickListener { logExpanded = !logExpanded; applyLogMode() }
         listOf(R.id.overlay_log_stop, R.id.overlay_log_expand, R.id.overlay_log_close).forEach { id ->
             handle.findViewById<View>(id).let { TooltipCompat.setTooltipText(it, it.contentDescription) }
@@ -1279,7 +1305,7 @@ class OverlayWindowController(
         }
     }
 
-    private fun screenSize(): Pair<Int, Int> {
+    internal fun screenSize(): Pair<Int, Int> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bounds = windowManager.maximumWindowMetrics.bounds
             return bounds.width() to bounds.height()

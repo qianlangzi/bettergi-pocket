@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/fishing_group"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="8dp" android:orientation="vertical"
+    android:padding="8dp" android:background="@drawable/bg_pocket_group">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/fishing_setup" style="@style/Pocket.Text"
+            android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:minHeight="40dp" android:gravity="center_vertical" android:text="@string/fishing_setup"/>
+        <TextView android:id="@+id/fishing_start" style="@style/Pocket.Text.Label"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="36dp" android:gravity="center" android:paddingHorizontal="8dp"
+            android:background="@drawable/bg_pocket_chip" android:textColor="@color/pocket_primary"
+            android:text="@string/fishing_single"/>
+    </LinearLayout>
+    <TextView android:id="@+id/fishing_status" style="@style/Pocket.Text.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <LinearLayout android:id="@+id/fishing_marks" android:visibility="gone"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView style="@style/Pocket.Text.Caption" android:paddingVertical="6dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/fishing_guide"/>
+    </LinearLayout>
+</LinearLayout>
