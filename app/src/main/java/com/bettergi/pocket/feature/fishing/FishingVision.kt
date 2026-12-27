@@ -22,6 +22,7 @@ internal enum class Mark(val label: String, val optional: Boolean = false, val i
 internal class FishingProfile(val size: Pair<Int, Int>) {
     private class Sample(val point: Point, val pixels: ByteArray)
     private val samples = mutableMapOf<Mark, Sample>()
+    private val minSimilarity = 0.83
     private val radius = maxOf(10, size.second / 43)
     private val side = radius * 2
     private val rodMarks = setOf(Mark.Cast, Mark.Rod, Mark.Lift)
@@ -73,7 +74,17 @@ internal class FishingProfile(val size: Pair<Int, Int>) {
         try {
             template.put(0, 0, sample.pixels)
             Imgproc.matchTemplate(gray, template, scores, Imgproc.TM_CCOEFF_NORMED)
-            return Core.minMaxLoc(scores).maxVal >= 0.83
+            val best = Core.minMaxLoc(scores)
+            if (best.maxVal < minSimilarity) return false
+            // 相关系数对整体变暗不敏感。弹窗的半透明遮罩可能透出原按钮，
+            // 因此还要检查同一位置的归一化像素差，不能点穿遮罩。
+            val match = gray.submat(Rect(best.maxLoc.x.toInt(), best.maxLoc.y.toInt(), side, side))
+            try {
+                Imgproc.matchTemplate(match, template, scores, Imgproc.TM_SQDIFF_NORMED)
+                return scores.get(0, 0).first() <= 1.0 - minSimilarity
+            } finally {
+                match.release()
+            }
         } finally {
             gray.release()
             template.release()

@@ -155,6 +155,46 @@ class FishingTest {
         assertEquals(2, clears)
     }
 
+    @Test fun dimmedButtonsBehindPopupAreRejected() {
+        val covered = image("ready")
+        try {
+            covered.convertTo(covered, -1, 0.5)
+            assertFalse(profile.matches(Mark.Cast, covered))
+            assertEquals(ViewState.Unknown, FishingVision(profile, ocr).read(covered, FishingSession.Phase.Search, 0))
+        } finally {
+            covered.release()
+        }
+    }
+
+    @Test fun traditionalBiteNeedsActiveWait() {
+        text = "魚兒 上鉤 了！"
+        replay("bite", "bite", "wait", "wait", "bite", "bite")
+        assertEquals(listOf(Action.Tap(button)), calls)
+    }
+
+    @Test fun lostForegroundAfterOcrPreventsDispatchAndReleases() {
+        var index = 0
+        val frames = listOf("wait", "wait", "bite")
+        val runner = FishingRunner(
+            profile, ocr, frame = { CapturedBgrFrame(1280, 720, image(frames[index++]), index.toLong()) },
+            now = { elapsed }, checkReady = { check(index != 3) { "lost" } },
+            send = { action, _ -> calls.add(action) }, clear = { clears++; true },
+            status = {}, pause = { elapsed += it },
+        )
+        assertEquals("lost", assertThrows(IllegalStateException::class.java) { runner.run() }.message)
+        assertTrue(calls.isEmpty())
+        assertEquals(2, clears)
+    }
+
+    @Test fun failedCleanupIsVisibleEvenOnInterruption() {
+        val runner = FishingRunner(
+            profile, ocr, frame = { throw InterruptedException() }, now = { elapsed }, checkReady = {},
+            send = { _, _ -> error("unexpected") }, clear = { ++clears == 1 }, status = {},
+        )
+        assertTrue(assertThrows(IllegalStateException::class.java) { runner.run() }.message!!.contains("触点释放未确认"))
+        assertEquals(2, clears)
+    }
+
     @Test fun staleOcrCannotTap() {
         readDelay = 650
         assertThrows(IllegalStateException::class.java) { replay("wait", "wait", "bite") }
@@ -228,6 +268,21 @@ class FishingTest {
     @Test fun noOscillationAtCenter() {
         assertTrue(Gauge(503, 400, 600).shouldHold(true))
         assertFalse(Gauge(497, 400, 600).shouldHold(false))
+    }
+
+    @Test fun staleDialogueClickCannotResumeAfterShortCalibration() {
+        val pending = checkNotNull(TaskGate.realtime)
+        assertTrue(pending.isCurrent())
+        val token = Any()
+        assertTrue(TaskGate.tryAcquire(token))
+        try {
+            assertFalse(pending.isCurrent())
+            assertNull(TaskGate.realtime)
+        } finally {
+            assertTrue(TaskGate.release(token))
+        }
+        assertFalse(pending.isCurrent())
+        assertTrue(checkNotNull(TaskGate.realtime).isCurrent())
     }
 
     @Test fun allTasksUseExclusiveGate() {

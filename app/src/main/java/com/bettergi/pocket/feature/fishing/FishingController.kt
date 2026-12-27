@@ -49,6 +49,21 @@ internal class FishingController(
     private var profile: FishingProfile? = null
     private var message = "先进入钓鱼界面，再标记按钮"
     private val timeout = Runnable { stop() }
+    // 标记时全屏引导层会接收触摸。切走游戏或锁屏后要主动撤掉，不能等用户再触屏。
+    private val watchGuide = object : Runnable {
+        override fun run() {
+            val active = job ?: return
+            if (guide == null) return
+            val valid = runCatching {
+                checkJob(active)
+                Input.confirmGameForeground()
+            }.getOrDefault(false)
+            if (valid) main.postDelayed(this, 750) else {
+                removeGuide()
+                finish(active, "标记已取消，请保持游戏前台和横屏共享")
+            }
+        }
+    }
 
     fun bind(view: View) {
         panel = view
@@ -127,7 +142,7 @@ internal class FishingController(
 
     private fun begin(mark: Mark?, loop: Boolean = false) {
         val view = panel ?: return
-        if (job != null) return
+        if (job != null || !overlay.canStartFishing()) return
         if (Build.VERSION.SDK_INT < 26) return notifyUser("钓鱼需要 Android 8.0 以上")
         val size = capture.capturedSize()
         if (!settings.get().screenShareEnabled || size == null || !capture.isRunning()) return notifyUser("请先共享整个屏幕")
@@ -197,10 +212,12 @@ internal class FishingController(
         ))
         guide = layer
         main.postDelayed(timeout, seconds * 1000L)
+        main.postDelayed(watchGuide, 750)
     }
 
     private fun removeGuide() {
         main.removeCallbacks(timeout)
+        main.removeCallbacks(watchGuide)
         val layer = guide ?: return
         guide = null
         if (layer.isAttachedToWindow) layer.context.getSystemService(WindowManager::class.java).removeViewImmediate(layer)
@@ -211,6 +228,7 @@ internal class FishingController(
         check(settings.get().screenShareEnabled && capture.isRunning() && capture.capturedSize() == active.profile.size) {
             "共享中断或尺寸改变"
         }
+        check(overlay.screenSize() == active.profile.size) { "屏幕尺寸改变" }
         check(active.interactive()) { "屏幕已锁定" }
     }
 
@@ -291,7 +309,7 @@ internal class FishingController(
             val size = active.profile.size
             if (job !== active || active.cancelled || !active.interactive() || !settings.get().screenShareEnabled ||
                 capture.capturedSize() != size || !overlay.canTapFishing(size, p.x, p.y) || elapsedRealtime() >= deadline
-            ) false else if (action is Action.Hold) Input.buttonDown("fishing", p.x, p.y)
+            ) false else if (action is Action.Hold) Input.buttonDown("fishing", p.x, p.y, deadline)
             else Input.click(p.x, p.y, 60, deadline)
         }
         if (!main.post(task)) return false

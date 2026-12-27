@@ -12,19 +12,19 @@ class AccessibilityAutomationController(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val restorePassthrough = Runnable { overlayController.restoreClickPassthrough() }
 
-    override fun execute(action: AutomationAction) {
+    override fun execute(action: AutomationAction, window: TaskGate.Realtime) {
         when (action) {
-            is ClickAction -> executeClick(action)
+            is ClickAction -> executeClick(action, window)
         }
     }
 
-    private fun executeClick(action: ClickAction) {
+    private fun executeClick(action: ClickAction, window: TaskGate.Realtime) {
         if (!InputAccessibilityService.isConnected()) {
             Log.w(TAG, "skip click, accessibility service is not connected")
             return
         }
         mainHandler.post {
-            if (TaskGate.exclusiveRunning) return@post
+            if (!window.isCurrent()) return@post
             val needPassthrough = overlayController.prepareClickPassthrough(action.x, action.y)
             val dispatched = InputAccessibilityService.click(action.x, action.y, action.durationMs)
             if (!dispatched) {

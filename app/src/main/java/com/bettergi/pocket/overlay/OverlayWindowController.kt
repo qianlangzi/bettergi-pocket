@@ -134,7 +134,7 @@ class OverlayWindowController(
     internal fun showFishing(running: Boolean, text: String) {
         fishingRunning = running
         fishingStatus = text
-        bubbleView?.contentDescription = if (running) "钓鱼中，点按停止" else "更好的原神悬浮球"
+        if (!cooking) bubbleView?.contentDescription = if (running) "钓鱼中，点按停止" else "更好的原神悬浮球"
         refreshPathingAction()
         refreshStatus()
     }
@@ -142,6 +142,8 @@ class OverlayWindowController(
     internal fun canTapFishing(size: Pair<Int, Int>, x: Int, y: Int): Boolean =
         fishingRunning && !expanded && rootView?.isAttachedToWindow == true &&
             screenSize() == size && !coversStroke(x, y, x, y)
+
+    internal fun canStartFishing() = expanded && !transforming
 
     internal fun collapseForFishing() = setExpanded(false)
 

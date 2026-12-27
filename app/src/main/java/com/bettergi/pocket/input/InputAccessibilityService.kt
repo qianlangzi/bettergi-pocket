@@ -146,7 +146,7 @@ class InputAccessibilityService : AccessibilityService() {
             return null
         }
 
-        /** 烹饪不接受未知状态、模糊包名、旧缓存，也不忽略系统设置等临时前台。 */
+        /** 烹饪和钓鱼不接受未知状态、模糊包名、旧缓存，也不忽略系统设置等临时前台。 */
         fun confirmGameForeground(): Boolean = isConnected() &&
             usageForegroundPackage(strict = true) in GenshinPackages.CANDIDATES
 
@@ -287,7 +287,10 @@ class InputAccessibilityService : AccessibilityService() {
                 METHOD_PAD_HOLD -> okBundle(composer()?.padHold(extras.int(KEY_X), extras.int(KEY_Y)) == true)
                 METHOD_PAD_RELEASE -> okBundle(composer()?.padRelease() == true)
                 METHOD_BUTTON_DOWN -> okBundle(
-                    composer()?.buttonDown(extras.string(KEY_ID), extras.int(KEY_X), extras.int(KEY_Y)) == true,
+                    composer()?.buttonDown(
+                        extras.string(KEY_ID), extras.int(KEY_X), extras.int(KEY_Y),
+                        extras.long(KEY_DEADLINE, Long.MAX_VALUE),
+                    ) == true,
                 )
                 METHOD_BUTTON_UP -> okBundle(composer()?.buttonUp(extras.string(KEY_ID)) == true)
                 METHOD_TAP -> okBundle(
@@ -325,9 +328,12 @@ class InputAccessibilityService : AccessibilityService() {
 
         fun padRelease(): Boolean = call(METHOD_PAD_RELEASE) { it.padRelease() }
 
-        fun buttonDown(id: String, x: Int, y: Int): Boolean {
-            return call(METHOD_BUTTON_DOWN, pointBundle(x, y).apply { putString(KEY_ID, id) }) {
-                it.buttonDown(id, x, y)
+        fun buttonDown(id: String, x: Int, y: Int, deadline: Long = Long.MAX_VALUE): Boolean {
+            return call(METHOD_BUTTON_DOWN, pointBundle(x, y).apply {
+                putString(KEY_ID, id)
+                putLong(KEY_DEADLINE, deadline)
+            }) {
+                it.buttonDown(id, x, y, deadline)
             }
         }
 

@@ -1,5 +1,7 @@
 package com.bettergi.pocket.input
 
+import com.bettergi.pocket.pathing.TaskGate
+
 sealed interface AutomationAction
 
 data class ClickAction(
@@ -9,11 +11,11 @@ data class ClickAction(
 ) : AutomationAction
 
 interface AutomationController {
-    fun execute(action: AutomationAction)
+    fun execute(action: AutomationAction, window: TaskGate.Realtime)
 }
 
 object NoOpAutomationController : AutomationController {
-    override fun execute(action: AutomationAction) = Unit
+    override fun execute(action: AutomationAction, window: TaskGate.Realtime) = Unit
 }
 
 interface ActionEmitter {

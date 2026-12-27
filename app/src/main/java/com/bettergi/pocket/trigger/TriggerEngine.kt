@@ -43,8 +43,9 @@ class TriggerEngine(
         override fun run() {
             if (!running) return
 
-            // 地图追踪独占取帧。不取图、不丢帧，等它结束后再继续实时任务。
-            if (TaskGate.exclusiveRunning) {
+            // 独占任务运行期间不取图、不丢帧。
+            val window = TaskGate.realtime
+            if (window == null) {
                 handler.postDelayed(this, WAIT_CAPTURE_MS)
                 return
             }
@@ -94,7 +95,7 @@ class TriggerEngine(
                         enabled.forEach { it.onTick(tick, settings, emitter) }
                     }
                 }
-                if (running && !TaskGate.exclusiveRunning) emitter.flushTo(actionController)
+                if (running && window.isCurrent()) emitter.flushTo(actionController, window)
             } catch (e: Exception) {
                 Log.e(TAG, "recognize frame failed", e)
             }
@@ -110,8 +111,8 @@ class TriggerEngine(
             pending.add(action)
         }
 
-        fun flushTo(controller: AutomationController) {
-            pending.forEach { controller.execute(it) }
+        fun flushTo(controller: AutomationController, window: TaskGate.Realtime) {
+            pending.forEach { controller.execute(it, window) }
             pending.clear()
         }
     }

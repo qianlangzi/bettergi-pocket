@@ -79,7 +79,8 @@ class GestureComposer internal constructor(
 
     fun padRelease(): Boolean = buttonUp(PAD_ID)
 
-    fun buttonDown(id: String, x: Int, y: Int): Boolean = runSync {
+    fun buttonDown(id: String, x: Int, y: Int, deadline: Long = Long.MAX_VALUE): Boolean = runSync {
+        if (deadline != Long.MAX_VALUE && (dispatching || SystemClock.elapsedRealtime() >= deadline)) return@runSync false
         if (releasing || releaseFailed) return@runSync false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || x < 0 || y < 0) return@runSync false
         val fx = x.toFloat()
